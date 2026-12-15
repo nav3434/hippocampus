@@ -1,6 +1,7 @@
 name: Memory Sync decision identity
 
 on:
+  workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
