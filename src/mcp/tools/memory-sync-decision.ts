@@ -21,6 +21,13 @@ export function authorizeDecision(principal: string): void {
     throw new Error('unauthorized_memory_sync');
 }
 
+function identityCandidate(row: Row, identity: Identity): boolean {
+  const lines = row.content.split(/\r?\n/);
+  return row.source === identity.source
+    || lines.includes(`record_id=${identity.record_id}`)
+    || lines.includes(`snapshot_path=${identity.source}`);
+}
+
 export function decisionInventory(principal: string, input: Identity) {
   authorizeDecision(principal);
   const identity = identitySchema.parse(input);
@@ -33,9 +40,7 @@ export function decisionInventory(principal: string, input: Identity) {
       FROM observations o JOIN entities e ON e.id=o.entity_id`).all() as Row[];
     const total = (db.prepare('SELECT count(*) AS n FROM observations').get() as { n: number }).n;
     if (rows.length !== total) throw new Error('incomplete_inventory');
-    const candidates = rows.filter(row => row.content.includes(identity.record_id)
-      || row.source === identity.source
-      || row.content.split(/\r?\n/).includes(`snapshot_path=${identity.source}`));
+    const candidates = rows.filter(row => identityCandidate(row, identity));
     return { contract: 'memory-sync-decision-v1', complete: true, degraded: false,
       truncated: false, scanned_count: total, observation_count: candidates.length,
       observations: candidates };
