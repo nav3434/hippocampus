@@ -400,6 +400,12 @@ export async function recall(
     memories.sort((a, b) => b.rank - a.rank);
   }
 
+  // Literal matches must not disappear behind a full semantic top-k.
+  // Keep the existing relative ranking within both groups, including spread.
+  const literalIds = new Set(keywordResults.map(obs => obs.id));
+  memories.sort((a, b) => Number(literalIds.has(b.observation_id)) -
+    Number(literalIds.has(a.observation_id)));
+
   // Reconsolidation hints: flag observations that may need updating
   const STALE_AGE_DAYS = 30;
   const now = Date.now();
