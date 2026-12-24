@@ -1019,3 +1019,25 @@ describe('the rank key is stripped from every response (D22)', () => {
     });
   }
 });
+
+test('literal record identifier survives a full semantic top-k', async () => {
+  const type = 'literal-priority-fixture';
+  const query = 'rec-b5b71050921a38d4d420f141';
+  await remember({ entity: 'literal-target', type, content: 'record_id=' + query + '\nDify architecture decision' });
+  await remember({ entity: 'literal-distractor', type, content: 'Unrelated architecture checkpoint' });
+  const db = getDatabase();
+  // Remove only the target embedding in this isolated test database so the
+  // literal leg is the sole route to the target, regardless of model quality.
+  db.prepare('DELETE FROM embeddings WHERE observation_id IN (SELECT o.id FROM observations o JOIN entities e ON o.entity_id = e.id WHERE e.name = ?)').run('literal-target');
+  const vector = await generateEmbedding(query);
+  // Force a deterministic full semantic window using the query vector itself.
+  const distractor = db.prepare('SELECT o.id FROM observations o JOIN entities e ON o.entity_id = e.id WHERE e.name = ?').get('literal-distractor') as { id: string };
+  const columns = db.prepare('PRAGMA table_info(embeddings)').all() as Array<{name: string}>;
+  const vectorColumn = columns.find(c => c.name === 'vector' || c.name === 'embedding');
+  assert.ok(vectorColumn);
+  db.prepare('UPDATE embeddings SET ' + vectorColumn.name + ' = ? WHERE observation_id = ?').run(Buffer.from(vector.buffer, vector.byteOffset, vector.byteLength), distractor.id);
+  const full = semanticSearchWithVector(vector, { limit: 1, type, minSimilarity: SIMILARITY_THRESHOLD });
+  assert.equal(full[0]?.observation_id, distractor.id);
+  const result = await recall({ query, limit: 1, type, spread: false, format: 'full' }) as { memories: Array<{ entity: string }> };
+  assert.equal(result.memories[0]?.entity, 'literal-target');
+});
