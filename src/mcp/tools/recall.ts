@@ -402,9 +402,13 @@ export async function recall(
 
   // Literal matches must not disappear behind a full semantic top-k.
   // Keep the existing relative ranking within both groups, including spread.
-  const literalIds = new Set(keywordResults.map(obs => obs.id));
-  memories.sort((a, b) => Number(literalIds.has(b.observation_id)) -
-    Number(literalIds.has(a.observation_id)));
+  // Only canonical record-ID queries override semantic ranking. Ordinary
+  // keyword matches remain fallback rows, as required by the D22 contract.
+  if (/^rec-[0-9a-f]{24}$/i.test(input.query.trim())) {
+    const literalIds = new Set(keywordResults.map(obs => obs.id));
+    memories.sort((a, b) => Number(literalIds.has(b.observation_id)) -
+      Number(literalIds.has(a.observation_id)));
+  }
 
   // Reconsolidation hints: flag observations that may need updating
   const STALE_AGE_DAYS = 30;
