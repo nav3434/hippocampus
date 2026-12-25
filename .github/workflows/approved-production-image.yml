@@ -12,9 +12,9 @@ permissions:
   contents: read
 
 env:
-  SOURCE_SHA: 43871992d73f5935a5066c863c476e0634bcfc86
+  SOURCE_SHA: 6ade222b38065a0b762e3a62ec452970d1780ae3
   IMAGE: ghcr.io/nav3434/hippocampus
-  RELEASE_TAG: accepted-43871992d73f5935a5066c863c476e0634bcfc86
+  RELEASE_TAG: accepted-6ade222b38065a0b762e3a62ec452970d1780ae3
 
 concurrency:
   group: hippocampus-approved-image-${{ github.event_name }}-${{ github.ref }}
