@@ -1041,3 +1041,24 @@ test('literal record identifier survives a full semantic top-k', async () => {
   const result = await recall({ query, limit: 1, type, spread: false, format: 'full' }) as { memories: Array<{ entity: string }> };
   assert.equal(result.memories[0]?.entity, 'literal-target');
 });
+
+test('mixed-script overlap precedes truncation and numbered titles respect boundaries', async () => {
+  const type = 'topic-fixture';
+  const query = 'Проект Atlas решение 2026';
+  const content = 'Проект №3 использует Atlas с 2026 года';
+  const distractor = 'Проект №30 в прошлом году';
+  await remember({ content, entity: 'topic-hit', type });
+  await remember({ content: distractor, entity: 'topic-other', type });
+  const vector = await generateEmbedding(query);
+  const db = getDatabase();
+  db.prepare('UPDATE embeddings SET vector = ? WHERE text_content IN (?, ?)')
+    .run(Buffer.from(vector.buffer), content, distractor);
+  db.prepare('UPDATE observations SET recall_count = 500 WHERE content = ?').run(distractor);
+  const opts = { type, limit: 1, minSimilarity: SIMILARITY_THRESHOLD };
+  assert.equal(semanticSearchWithVector(vector, opts)[0].content, distractor);
+  for (const q of [query, 'Проект №3']) {
+    const result = await recall({ query: q, type, limit: 1, spread: false, format: 'full' });
+    assert.ok('memories' in result);
+    assert.equal(result.memories[0].content, content);
+  }
+});
