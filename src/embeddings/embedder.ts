@@ -211,6 +211,8 @@ export interface SemanticSearchOptions {
    * arrives. `context`'s entity resolution is that caller (D21).
    */
   orderBy?: 'score' | 'similarity';
+  /** Optional lexical groups for ordinary recall only. */
+  recallQuery?: string;
 }
 
 export async function semanticSearch(
@@ -334,6 +336,26 @@ export function semanticSearchWithVector(
   }
   const eligible = floor === undefined ? scored : scored.filter(r => r.similarity >= floor);
 
+  // Mixed-script queries can match many terms without matching a literal
+  // phrase. Group strong matches before slicing, preserving score within groups.
+  const query = options?.recallQuery;
+  if (query && options?.orderBy !== 'similarity' &&
+      /\p{Script=Cyrillic}/u.test(query) && /\p{Script=Latin}/u.test(query)) {
+    const tokenize = (text: string) => new Set(text.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+    const terms = [...tokenize(query)];
+    if (terms.length >= 3) {
+      const groups = new Map(eligible.map(row => {
+        const words = tokenize(row.content);
+        const hits = terms.filter(term => words.has(term));
+        const strong = hits.length * 2 > terms.length &&
+          hits.some(term => /\p{Script=Cyrillic}/u.test(term)) &&
+          hits.some(term => /\p{Script=Latin}/u.test(term));
+        return [row, strong ? hits.length : 0] as const;
+      }));
+      eligible.sort((a, b) => groups.get(b)! - groups.get(a)! || b.rank_score - a.rank_score);
+      return eligible.slice(0, limit);
+    }
+  }
   eligible.sort((a, b) =>
     options?.orderBy === 'similarity' ? b.similarity - a.similarity : b.rank_score - a.rank_score
   );
