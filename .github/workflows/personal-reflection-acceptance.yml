@@ -15,6 +15,9 @@ on:
       - 'src/mcp/tools/recall.ts'
       - 'tests/personal-reflection*.test.ts'
       - 'docs/personal-reflection-production-acceptance.md'
+      - 'src/mcp/tools/memory-sync-decision.ts'
+      - 'tests/memory-sync-decision.test.ts'
+      - 'docs/memory-sync-decision-runbook.md'
       - '.github/workflows/personal-reflection-acceptance.yml'
   push:
     branches: [main]
@@ -30,6 +33,9 @@ on:
       - 'src/mcp/tools/recall.ts'
       - 'tests/personal-reflection*.test.ts'
       - 'docs/personal-reflection-production-acceptance.md'
+      - 'src/mcp/tools/memory-sync-decision.ts'
+      - 'tests/memory-sync-decision.test.ts'
+      - 'docs/memory-sync-decision-runbook.md'
       - '.github/workflows/personal-reflection-acceptance.yml'
 
 permissions:
