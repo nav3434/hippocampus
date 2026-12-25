@@ -212,7 +212,7 @@ export async function recall(
     // something precise: everything that reaches `degradedReason` is an
     // embedding-side failure, which is exactly what `degraded` claims.
     try {
-      semanticResults = await semanticSearch(input.query, searchOpts, onPreRankCandidates);
+      semanticResults = await semanticSearch(input.query, { ...searchOpts, recallQuery: input.query }, onPreRankCandidates);
     } catch (err) {
       if ((err as Error | undefined)?.name === SINCE_CONTRACT_ERROR) throw err;
       semanticResults = [];
@@ -224,9 +224,12 @@ export async function recall(
     }
   }
 
+  const title = input.query.trim();
+  const numbered = /^\p{L}+(?: +\p{L}+)* +№ *\d+$/u.test(title);
   const keywordResults = searchObservations({
-    query: input.query,
-    limit: input.limit,
+    query: numbered ? title : input.query,
+    // Check title boundaries before taking the final page.
+    limit: numbered ? 50 : input.limit,
     type: input.type,
     since,
     kind: input.kind,
@@ -398,6 +401,20 @@ export async function recall(
     // throw away both the boost the direct rows were ranked by and the damping
     // that is the whole point of the decay.
     memories.sort((a, b) => b.rank - a.rank);
+  }
+
+  // Literal matches must not disappear behind a full semantic top-k.
+  // Keep the existing relative ranking within both groups, including spread.
+  // Only canonical record IDs and numbered titles override semantic ranking. Ordinary
+  // keyword matches remain fallback rows, as required by the D22 contract.
+  if (numbered || /^rec-[0-9a-f]{24}$/i.test(title)) {
+    // The title grammar excludes regex metacharacters. Exclude №30 for №3.
+    const exact = numbered ? new RegExp(`(?:^|[^\\p{L}\\p{N}])${title}(?![\\p{L}\\p{N}])`, 'iu') : null;
+    const literalIds = new Set(keywordResults
+      .filter(obs => !exact || exact.test(obs.content) || exact.test(obs.entity_name))
+      .map(obs => obs.id));
+    memories.sort((a, b) => Number(literalIds.has(b.observation_id)) -
+      Number(literalIds.has(a.observation_id)));
   }
 
   // Reconsolidation hints: flag observations that may need updating
